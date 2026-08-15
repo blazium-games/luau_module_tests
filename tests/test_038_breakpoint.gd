@@ -8,6 +8,9 @@ func test_038_breakpoint_source_match() -> void:
 	if !ClassDB.class_exists("EngineDebugger"):
 		pending("EngineDebugger not available in this build")
 		return
+	if not EngineDebugger.is_active():
+		pending("No active debugger session in headless Autowork run")
+		return
 
 	var path := "res://fixtures/scripts/math/ScriptVector2Node.luau"
 	EngineDebugger.insert_breakpoint(3, path)
