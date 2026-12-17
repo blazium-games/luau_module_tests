@@ -8,9 +8,19 @@ on:
   workflow_dispatch:
     inputs:
       blazium_ref:
-        description: "Blazium engine git ref (branch, tag, or SHA)"
+        description: "Blazium engine git ref override for all branches"
         required: false
-        default: "fix/luau-global-class-filesystem-scan"
+        default: ""
+        type: string
+      blazium_43_ref:
+        description: "Blazium 4.3 (blazium-dev) git ref override"
+        required: false
+        default: ""
+        type: string
+      blazium_48_ref:
+        description: "Blazium 4.8 (blazium_4.8) git ref override"
+        required: false
+        default: ""
         type: string
 
 concurrency:
@@ -18,10 +28,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  autowork:
-    name: Build editor and run Autowork
+  luau:
+    name: Build editor and run Luau suites (${{ matrix.blazium_branch }})
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        blazium_branch:
+          - blazium-dev
+          - blazium_4.8
     steps:
       - name: Checkout test project
         uses: actions/checkout@v4
@@ -30,9 +46,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: blazium-games/blazium
-          ref: ${{ github.event.inputs.blazium_ref || 'fix/luau-global-class-filesystem-scan' }}
+          ref: ${{ matrix.blazium_branch == 'blazium-dev' && (github.event.inputs.blazium_43_ref || github.event.inputs.blazium_ref || 'blazium-dev') || (github.event.inputs.blazium_48_ref || github.event.inputs.blazium_ref || 'blazium_4.8') }}
           path: blazium
           submodules: recursive
+
+      - name: Keep engine checkout out of project scan
+        shell: pwsh
+        run: New-Item -ItemType File -Force -Path blazium/.gdignore | Out-Null
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -43,27 +63,33 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install SCons
-        run: python -m pip install scons
+        run: python -m pip install scons zstandard
 
-      - name: Build editor with Luau + Autowork
+      - name: Cache SCons build objects
+        uses: actions/cache@v4
+        with:
+          path: blazium/.scons_cache
+          key: scons-win-${{ matrix.blazium_branch }}-luau-${{ hashFiles('blazium/SConstruct', 'blazium/modules/luau_module/**') }}
+          restore-keys: |
+            scons-win-${{ matrix.blazium_branch }}-luau-
+            scons-win-${{ matrix.blazium_branch }}-
+
+      - name: Build editor with Luau and Autowork
         working-directory: blazium
-        run: python -m SCons platform=windows target=editor tests=yes module_autowork_enabled=yes -j2
+        shell: pwsh
+        run: |
+          $extra = @()
+          if ("${{ matrix.blazium_branch }}" -eq "blazium_4.8") { $extra += "accesskit=no" }
+          python -m SCons platform=windows target=editor debug_symbols=no tests=no d3d12=no windows_subsystem=console module_autowork_enabled=yes module_luau_module_enabled=yes @extra cache_path=.scons_cache cache_limit=5 redirect_build_objects=no -j4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Export editor paths
         shell: pwsh
         run: |
-          $exe = Resolve-Path "blazium/bin/blazium.windows.editor.tests.x86_64.console.exe"
-          Write-Host "Using editor: $exe"
-          "BLAZIUM_EXE=$exe" >> $env:GITHUB_ENV
+          $exe = Get-ChildItem -Path "blazium/bin" -Filter "blazium.windows.editor*.exe" | Sort-Object { if ($_.Name -match 'console') { 0 } else { 1 } } | Select-Object -First 1
+          if (-not $exe) { throw "Windows editor binary not found under blazium/bin" }
+          "BLAZIUM_EXE=$($exe.FullName)" >> $env:GITHUB_ENV
           "TEST_PROJECT=$($env:GITHUB_WORKSPACE)" >> $env:GITHUB_ENV
-
-      - name: Smoke check editor
-        shell: pwsh
-        run: |
-          & $env:BLAZIUM_EXE --version
-          if ($LASTEXITCODE -ne 0) {
-            throw "Editor --version failed with exit code $LASTEXITCODE"
-          }
 
       - name: Run validation gate
         shell: pwsh
@@ -74,9 +100,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path results | Out-Null
           pwsh -File tools/validate_all.ps1
 
-      - name: Upload JUnit on failure
-        if: failure()
+      - name: Upload results
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: junit-results
-          path: results/junit.xml
+          name: luau-results-${{ matrix.blazium_branch }}
+          path: results/
+          if-no-files-found: ignore
