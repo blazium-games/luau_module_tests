@@ -1,5 +1,23 @@
 # luau_module_tests
 
+<p align="center"><img src=".github/readme/card.png" width="100%" alt="Luau module tests for Blazium Engine"></p>
+
+**Luau:** Luau as a scripting language next to GDScript, with an editor, formatter, debugger hooks and a language server.
+
+Main classes: `LuauScript`, `LuaState`, `LuauFormatter`, `LuauLanguageProtocol`.
+
+## Watch it run
+
+<a href="https://github.com/blazium-games/blazium-assets/blob/main/Marketing/Videos/modules/module-luau-walkthrough.mp4"><img src=".github/readme/results.png" width="100%" alt="The Luau tests running on Blazium 0.9.83"></a>
+
+Recorded on 2026-12-19 with the released Blazium 0.9.83 editor for Windows (Godot 4.8 line): **46 tests, 131 checks, none failing.** [Watch the walkthrough](https://github.com/blazium-games/blazium-assets/blob/main/Marketing/Videos/modules/module-luau-walkthrough.mp4) (30 s). It shows the test files, the code of one test and the real run, with nothing typed by hand.
+
+Run the same tests yourself from this folder:
+
+```bash
+blazium --headless --path . -s run_tests.gd
+```
+
 Autowork integration tests for the Blazium Engine **Luau** built-in module.
 
 ## Requirements
