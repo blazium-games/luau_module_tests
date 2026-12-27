@@ -11,10 +11,13 @@ func test_015_bytecode_export() -> void:
 	if ResourceLoader.exists(BYTECODE_FIXTURE):
 		var bytecode_script: Resource = ResourceLoader.load(BYTECODE_FIXTURE)
 		assert_true(bytecode_script != null, "Pre-exported .luauc sidecar should load")
-		if bytecode_script.get_class() == "LuauScript":
-			var instance: Object = bytecode_script.new()
-			assert_true(instance != null, "Bytecode-exported script should instantiate")
-			add_child_autofree(instance as Node)
+		if bytecode_script == null:
+			return
+		assert_true(bytecode_script is Script, "Bytecode fixture should load as a script")
+		var instance := Node.new()
+		instance.set_script(bytecode_script)
+		add_child_autofree(instance)
+		assert_eq(instance.get("speed"), 42, "Bytecode fixture should initialize its exported property")
 		return
 
 	# Fallback: verify compile produces bytecode suitable for export sidecars.
