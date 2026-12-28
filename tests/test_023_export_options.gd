@@ -19,6 +19,7 @@ func test_024_annotation_class() -> void:
 		inst.call("_ready")
 	if inst.get("label") != null:
 		assert_eq(str(inst.get("label")), "ready")
+	inst.free()
 
 func test_025_annotation_signals() -> void:
 	var path := "res://fixtures/scripts/annotations/AnnotatedSignals.luau"

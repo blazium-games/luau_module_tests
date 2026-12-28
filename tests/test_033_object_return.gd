@@ -14,6 +14,7 @@ func test_033_object_extends_global() -> void:
 	assert_true(node != null, "Object-return script should instantiate as Node")
 	if "value" in node:
 		assert_eq(node.get("value"), 0, "Object-return export default should resolve")
+	node.free()
 
 func test_034_class_helper_return() -> void:
 	if !ClassDB.class_exists("LuauScript"):

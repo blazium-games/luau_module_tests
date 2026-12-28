@@ -12,13 +12,14 @@ func test_019_node_lifecycle() -> void:
 
 	var node: Node = script.new() as Node
 	assert_true(node != null, "PlayerNode should instantiate")
+	var count_before := get_tree().get_node_count()
 	add_child_autofree(node)
+	assert_true(node.is_inside_tree() and node.is_node_ready(), "The fixture should enter the tree and become ready")
 
-	# Allow lifecycle notifications without requiring SceneTree await (AutoworkTest may lack tree).
+	# add_child_autofree delivers enter and ready. Only simulate process ticks.
 	for _i in 3:
-		node.notification(NOTIFICATION_ENTER_TREE)
-		node.notification(NOTIFICATION_READY)
 		node.notification(NOTIFICATION_PROCESS)
+	assert_eq(get_tree().get_node_count(), count_before + 1, "The fixture should enter the tree exactly once")
 
 	if "enter_tree_called" in node:
 		assert_true(node.get("enter_tree_called"), "_enter_tree/_ready should run")
